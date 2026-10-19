@@ -1,0 +1,187 @@
+<!--
+  GameLibraryView: tab 4. A UserControl is a reusable piece of UI with its own XAML file.
+  Its DataContext (a GameLibraryViewModel) is set by MainWindow: <views:GameLibraryView DataContext="{Binding Library}"/>.
+  Shared control styles come from Themes/Theme.xaml; only view-specific styles live here.
+-->
+<UserControl x:Class="ModKit.App.Views.GameLibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lib="clr-namespace:ModKit.Core.Library;assembly=ModKit.Core">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+    <!-- DataGrid, header, cell and hover styles are global (Themes/Theme.xaml).
+         This view only adds row tooltips and dimming of hidden entries on top of them. -->
+    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+      <Style.Triggers>
+        <!-- Hidden entries (visible only with "Show hidden") are dimmed -->
+        <DataTrigger Binding="{Binding IsHidden}" Value="True">
+          <Setter Property="Opacity" Value="0.45"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Status colours: DataTriggers compare the enum value from the row ViewModel -->
+    <Style x:Key="StatusText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static lib:BepInExStatusKind.UpToDate}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.Success}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static lib:BepInExStatusKind.Unknown}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.TextPrimary}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static lib:BepInExStatusKind.Outdated}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static lib:BepInExStatusKind.Mismatch}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.Error}"/>
+          <Setter Property="FontWeight" Value="SemiBold"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="SideButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="5"/>
+      <RowDefinition Height="150" MinHeight="60"/>
+    </Grid.RowDefinitions>
+
+    <!-- Toolbar -->
+    <DockPanel Margin="0,0,0,6">
+      <Button DockPanel.Dock="Left" Content="{Binding ScanButtonText}" Command="{Binding ScanCommand}" Style="{StaticResource Button.Accent}"/>
+      <Button DockPanel.Dock="Left" Content="Cancel" Command="{Binding CancelScanCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+      <CheckBox DockPanel.Dock="Left" Content="Steam" IsChecked="{Binding IncludeSteam}"/>
+      <CheckBox DockPanel.Dock="Left" Content="Epic" IsChecked="{Binding IncludeEpic}"/>
+      <CheckBox DockPanel.Dock="Left" Content="GOG" IsChecked="{Binding IncludeGog}"/>
+      <ProgressBar DockPanel.Dock="Left" Width="160" Margin="6,0,10,6" Maximum="100" Value="{Binding Progress}"
+                   IsIndeterminate="{Binding ProgressIndeterminate}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+      <TextBlock DockPanel.Dock="Right" Text="{Binding LatestInfo}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="10,0,0,6"/>
+      <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+
+    <!-- Search + filter -->
+    <DockPanel Grid.Row="1" Margin="0,0,0,6">
+      <Label DockPanel.Dock="Left" Content="Search:"/>
+      <TextBlock DockPanel.Dock="Right" Text="{Binding VisibleCount, StringFormat='{}{0} shown'}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="6,0,0,6"/>
+      <CheckBox DockPanel.Dock="Right" Content="Show hidden" IsChecked="{Binding ShowHidden}"/>
+      <RadioButton DockPanel.Dock="Right" GroupName="bf" Content="Unknown" IsChecked="{Binding FilterUnknown}"/>
+      <RadioButton DockPanel.Dock="Right" GroupName="bf" Content="IL2CPP" IsChecked="{Binding FilterIl2Cpp}"/>
+      <RadioButton DockPanel.Dock="Right" GroupName="bf" Content="Mono" IsChecked="{Binding FilterMono}"/>
+      <RadioButton DockPanel.Dock="Right" GroupName="bf" Content="All" IsChecked="{Binding FilterAll}"/>
+      <Label DockPanel.Dock="Right" Content="Backend:"/>
+      <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filters by name, path or BepInEx status"/>
+    </DockPanel>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="280"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- ItemsSource is the ICollectionView: clicking a header sorts it, the ViewModel's Filter hides rows -->
+      <DataGrid x:Name="Grid" ItemsSource="{Binding GamesView}" SelectionChanged="Grid_SelectionChanged"
+                PreviewMouseRightButtonDown="Grid_PreviewMouseRightButtonDown" MouseDoubleClick="Grid_MouseDoubleClick">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Game" Binding="{Binding Name}" Width="2*"/>
+          <DataGridTextColumn Header="Backend" Binding="{Binding Backend}" Width="75"/>
+          <DataGridTextColumn Header="Unity" Binding="{Binding UnityVersion}" Width="95"/>
+          <DataGridTextColumn Header="Arch" Binding="{Binding Arch}" Width="50"/>
+          <DataGridTemplateColumn Header="BepInEx" Width="1.6*" SortMemberPath="StatusText">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding StatusText}" Style="{StaticResource StatusText}" TextTrimming="CharacterEllipsis"/>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
+          <DataGridTextColumn Header="Plugins" Binding="{Binding PluginCount}" Width="62"/>
+          <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="65"/>
+          <DataGridTextColumn Header="Path" Binding="{Binding Path}" Width="2*"/>
+        </DataGrid.Columns>
+        <DataGrid.ContextMenu>
+          <!-- ContextMenu inherits the DataGrid's DataContext (GameLibraryViewModel); commands act on the selected rows -->
+          <ContextMenu>
+            <MenuItem Header="Install / update BepInEx" Command="{Binding InstallSelectedCommand}"/>
+            <MenuItem Header="Uninstall BepInEx (ModKit installs only)" Command="{Binding UninstallSelectedCommand}"/>
+            <MenuItem Header="Install UnityExplorer" Command="{Binding InstallUnityExplorerCommand}"
+                      ToolTip="Opens the game in the Game Inspector and starts the UnityExplorer install (confirmation required)"/>
+            <MenuItem Header="Refresh detection" Command="{Binding RefreshSelectedCommand}"/>
+            <MenuItem Header="Back up BepInEx and plugins" Command="{Binding BackupSelectedCommand}"/>
+            <MenuItem Header="Restore a backup..." Command="{Binding RestoreBackupCommand}"/>
+            <Separator/>
+            <MenuItem Header="Open game folder" Command="{Binding OpenFolderCommand}"/>
+            <MenuItem Header="Open BepInEx\plugins" Command="{Binding OpenPluginsCommand}"/>
+            <MenuItem Header="Open LogOutput.log" Command="{Binding OpenLogCommand}"/>
+            <MenuItem Header="Launch game" Command="{Binding LaunchCommand}"/>
+            <Separator/>
+            <MenuItem Header="Send to Game Inspector" Command="{Binding SendToInspectorCommand}"/>
+            <MenuItem Header="Send to Plugin Creator" Command="{Binding SendToScaffolderCommand}"/>
+            <MenuItem Header="Generate dump.cs" Command="{Binding GenerateDumpCommand}"/>
+            <Separator/>
+            <MenuItem Header="Hide / unhide entry" Command="{Binding HideSelectedCommand}"/>
+          </ContextMenu>
+        </DataGrid.ContextMenu>
+      </DataGrid>
+
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="10,0,0,0">
+        <StackPanel>
+          <GroupBox Header="Selection">
+            <StackPanel>
+              <TextBlock Text="{Binding SelectionInfo}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+              <Button Style="{StaticResource Button.Accent}" HorizontalContentAlignment="Left" Content="Install / update BepInEx" Command="{Binding InstallSelectedCommand}"/>
+              <Button Style="{StaticResource SideButton}" Content="Uninstall BepInEx" Command="{Binding UninstallSelectedCommand}"/>
+              <Button Style="{StaticResource SideButton}" Content="Refresh detection" Command="{Binding RefreshSelectedCommand}"/>
+              <Button Style="{StaticResource SideButton}" Content="Back up..." Command="{Binding BackupSelectedCommand}"
+                      ToolTip="Zip BepInEx, plugins, patchers and config of the selected game(s) so you can roll back after an update"/>
+              <Button Style="{StaticResource SideButton}" Content="Restore..." Command="{Binding RestoreBackupCommand}"
+                      ToolTip="Pick a backup zip and unpack it over the selected game's BepInEx files"/>
+              <UniformGrid Columns="2">
+                <Button Style="{StaticResource SideButton}" Content="Game folder" Command="{Binding OpenFolderCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="Plugins" Command="{Binding OpenPluginsCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="LogOutput.log" Command="{Binding OpenLogCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="Launch game" Command="{Binding LaunchCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="To Inspector" Command="{Binding SendToInspectorCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="To Creator" Command="{Binding SendToScaffolderCommand}"/>
+              </UniformGrid>
+              <Button Style="{StaticResource SideButton}" Content="Hide / unhide entry" Command="{Binding HideSelectedCommand}"/>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="Batch">
+            <StackPanel>
+              <Button Style="{StaticResource SideButton}" Content="Update all outdated" Command="{Binding UpdateAllOutdatedCommand}"
+                      ToolTip="Uses the selection if 2+ games are selected, otherwise every outdated game in the current filter."/>
+              <Button Style="{StaticResource SideButton}" Content="Unhide all" Command="{Binding UnhideAllCommand}"/>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="Custom folders">
+            <StackPanel>
+              <TextBlock Text="Each folder is scanned one level deep and checked as a game itself." TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,6"/>
+              <ListBox ItemsSource="{Binding CustomRoots}" SelectedItem="{Binding SelectedRoot}" Height="100" Margin="0,0,6,6"/>
+              <UniformGrid Columns="2">
+                <Button Style="{StaticResource SideButton}" Content="Add folder..." Command="{Binding AddRootCommand}"/>
+                <Button Style="{StaticResource SideButton}" Content="Remove" Command="{Binding RemoveRootCommand}"/>
+              </UniformGrid>
+              <Button Style="{StaticResource SideButton}" Content="Add single game folder..." Command="{Binding AddGameCommand}"/>
+            </StackPanel>
+          </GroupBox>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <GridSplitter Grid.Row="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+    <DockPanel Grid.Row="4" Margin="0,4,0,0">
+      <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Clear" Command="{Binding ClearLogCommand}" Margin="6,0,0,0"/>
+      <TextBox Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" TextChanged="Log_TextChanged" Margin="0"/>
+    </DockPanel>
+  </Grid>
+</UserControl>

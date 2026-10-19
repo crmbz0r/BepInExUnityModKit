@@ -1,0 +1,29 @@
+# Build output
+bin/
+obj/
+publish/
+TestResults/
+
+# IDE / editor
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Local tooling and assistants (never part of the project)
+.remember/
+.claude/
+
+# Data ModKit writes next to the exe when it runs from the repo folder
+/ModKit.settings.json
+/ModKit.library.json
+/ModKit.profiles.json
+/ModKit.crash.log
+/Tools/
+/Dumps/
+/Backups/
+
+# Leftovers
+*.log
+*.tmp
+source/

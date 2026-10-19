@@ -1,0 +1,130 @@
+<!--
+  PluginManagementView: tab 5. DataContext (a PluginManagementViewModel) is set by MainWindow: <views:PluginManagementView DataContext="{Binding PluginManagement}"/>.
+  Left: games with BepInEx (from the Game Library's scan). Right: the selected game's plugins and patchers; drop .dll files or plugin folders on it to install them.
+-->
+<UserControl x:Class="ModKit.App.Views.PluginManagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:plugins="clr-namespace:ModKit.Core.Plugins;assembly=ModKit.Core">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+    <!-- Disabled plugins (renamed to .dll.disabled) are dimmed; row tooltips show the full path and GUID -->
+    <Style x:Key="PluginRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+      <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="{x:Static plugins:PluginState.Disabled}">
+          <Setter Property="Opacity" Value="0.5"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="{x:Static plugins:PluginState.Mixed}">
+          <Setter Property="Opacity" Value="0.75"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="StateText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Success}"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding State}" Value="{x:Static plugins:PluginState.Disabled}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding State}" Value="{x:Static plugins:PluginState.Mixed}">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="300" MinWidth="200"/>
+      <ColumnDefinition Width="12"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ================= Games with BepInEx ================= -->
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Games with BepInEx" Style="{StaticResource H}"/>
+      <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Style="{StaticResource Text.Secondary}" Margin="0,0,0,8"
+                 Visibility="{Binding ShowNoGamesHint, Converter={StaticResource BoolToVis}}"
+                 Text="No game with BepInEx found yet. Scan for games in the Game Library tab, then install BepInEx (Game Inspector or Game Library) - it will show up here."/>
+      <DataGrid ItemsSource="{Binding GamesView}" SelectedItem="{Binding SelectedGame}" SelectionMode="Single">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Game" Binding="{Binding Name}" Width="*"/>
+          <DataGridTextColumn Header="Plugins" Binding="{Binding PluginCount}" Width="62"/>
+        </DataGrid.Columns>
+      </DataGrid>
+    </DockPanel>
+
+    <!-- ================= Plugins of the selected game (drop target) ================= -->
+    <Grid Grid.Column="2" AllowDrop="True" DragOver="Plugins_DragOver" Drop="Plugins_Drop" Background="Transparent">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <DockPanel Margin="0,0,0,8">
+        <TextBlock DockPanel.Dock="Top" Text="Plugins &amp; patchers" Style="{StaticResource H}" Margin="0,0,0,2"/>
+        <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Secondary}" TextTrimming="CharacterEllipsis" MinHeight="18"/>
+      </DockPanel>
+
+      <WrapPanel Grid.Row="1">
+        <Button Content="Add plugin..." Command="{Binding AddPluginCommand}" Style="{StaticResource Button.Accent}"
+                ToolTip="Pick .dll or .zip files to add to BepInEx (or drag them onto the list)"/>
+        <Button Content="{Binding ToggleText}" Command="{Binding ToggleEnabledCommand}" MinWidth="80"
+                ToolTip="Renames the DLL(s) to .dll.disabled so BepInEx skips them (and back again)"/>
+        <Button Content="Delete" Command="{Binding DeleteCommand}" ToolTip="Moves the selected plugin to the Recycle Bin"/>
+        <Button Content="Open config" Command="{Binding OpenConfigCommand}"
+                ToolTip="Opens the plugin's settings file (BepInEx\config\&lt;GUID&gt;.cfg). It exists after the game ran with the plugin once."/>
+        <Button Content="Show in folder" Command="{Binding ShowInFolderCommand}"/>
+        <Button Content="Open plugins folder" Command="{Binding OpenPluginsFolderCommand}"/>
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource Button.Subtle}"/>
+      </WrapPanel>
+
+      <!-- Profiles: saved sets of enabled plugins, switchable per game -->
+      <DockPanel Grid.Row="2" Margin="0,2,0,8">
+        <Label DockPanel.Dock="Left" Content="Profile:"/>
+        <ComboBox DockPanel.Dock="Left" Width="210" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name"
+                  Margin="0,0,8,0" ToolTip="Saved sets of enabled plugins for this game"/>
+        <WrapPanel>
+          <Button Content="Apply profile" Command="{Binding ApplyProfileCommand}" ToolTip="Switch plugins on and off so they match the selected profile"/>
+          <Button Content="Save profile..." Command="{Binding SaveProfileCommand}" ToolTip="Remember which plugins are on and off right now"/>
+          <Button Content="Delete profile" Command="{Binding DeleteProfileCommand}" ToolTip="Forget the selected profile (your plugins are not changed)"/>
+        </WrapPanel>
+      </DockPanel>
+
+      <Grid Grid.Row="3">
+        <DataGrid ItemsSource="{Binding Plugins}" SelectedItem="{Binding SelectedPlugin}" SelectionMode="Single"
+                  RowStyle="{StaticResource PluginRow}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.6*"/>
+            <DataGridTextColumn Header="Plugin" Binding="{Binding PluginNames}" Width="1.4*"/>
+            <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="80"/>
+            <DataGridTextColumn Header="Type" Binding="{Binding TypeText}" Width="70"/>
+            <DataGridTemplateColumn Header="Status" Width="105" SortMemberPath="StateText">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding StateText}" Style="{StaticResource StateText}"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Files" Binding="{Binding FilesText}" Width="1.1*"/>
+            <DataGridTextColumn Header="Installed by" Binding="{Binding ManagedBy}" Width="95"/>
+          </DataGrid.Columns>
+        </DataGrid>
+        <!-- Placeholder texts sit on top of the empty grid and let clicks/drops through -->
+        <TextBlock Text="Select a game on the left." HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                   Foreground="{DynamicResource Brush.TextSecondary}" Visibility="{Binding ShowSelectGameHint, Converter={StaticResource BoolToVis}}"/>
+      </Grid>
+
+      <DockPanel Grid.Row="4" Margin="0,8,0,0">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+        <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Secondary}" FontSize="{DynamicResource FontSize.Small}"
+                   Text="Drag plugin .dll files, plugin folders or .zip archives onto this area to install them. Disabled plugins are renamed to .dll.disabled (BepInEx ignores them); deleted ones go to the Recycle Bin."/>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</UserControl>

@@ -1,0 +1,507 @@
+<!--
+  MainWindow.xaml - the whole UI.
+  WPF basics used here:
+  * DataContext: the object that {Binding ...} expressions read from. It is set in
+    MainWindow.xaml.cs to a MainViewModel and inherited by all child elements.
+    A child can narrow it, e.g. DataContext="{Binding Inspector}" on a tab.
+  * {Binding X}: reads property X from the DataContext. Mode=TwoWay (default for
+    TextBox.Text / CheckBox.IsChecked) also writes user input back.
+    UpdateSourceTrigger=PropertyChanged writes on every keystroke instead of on focus loss.
+  * Command="{Binding FooCommand}": a button click executes an ICommand on the ViewModel;
+    the button is disabled automatically when the command's CanExecute returns false.
+-->
+<Window x:Class="ModKit.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ModKit.App.ViewModels"
+        xmlns:dump="clr-namespace:ModKit.Core.Dump;assembly=ModKit.Core"
+        xmlns:views="clr-namespace:ModKit.App.Views"
+        xmlns:controls="clr-namespace:ModKit.App.Controls"
+        Title="BepInEx Unity ModKit" Height="820" Width="1280" MinWidth="980" MinHeight="420"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Icon="pack://application:,,,/Assets/ModKit.ico"
+        StateChanged="Window_StateChanged" Activated="Window_ActiveChanged" Deactivated="Window_ActiveChanged"
+        Background="{DynamicResource Brush.Background}" Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{DynamicResource Font.UI}" FontSize="{DynamicResource FontSize.Body}">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+  </Window.Resources>
+
+  <!-- WindowChrome replaces the native title bar but keeps native resizing, dragging,
+       Aero Snap and double-click-to-maximize. The top 36 px act as the caption area. -->
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="36" GlassFrameThickness="0" ResizeBorderThickness="6"
+                  CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+
+  <!-- RootBorder gets an extra margin while maximized (see Window_StateChanged) so nothing is clipped -->
+  <Border x:Name="RootBorder" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="{DynamicResource Brush.Background}">
+  <DockPanel>
+    <!-- ======================= CUSTOM TITLE BAR ======================= -->
+    <Grid x:Name="TitleBar" DockPanel.Dock="Top" Height="36" Background="{DynamicResource Brush.TitleBar}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <StackPanel x:Name="TitleArea" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+        <!-- App icon. Uses the 256 px PNG of the same artwork: WPF's Image takes the first .ico frame (16 px), which would be upscaled and blurry -->
+        <Image Source="pack://application:,,,/Assets/ModKit.png" Width="18" Height="18" VerticalAlignment="Center"
+               RenderOptions.BitmapScalingMode="HighQuality"/>
+        <TextBlock Text="BepInEx Unity ModKit" Margin="10,0,0,0" VerticalAlignment="Center"
+                   FontSize="{DynamicResource FontSize.Body}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextPrimary}"/>
+      </StackPanel>
+      <!-- Animated RGB wave strip (logic in Controls/RgbWaveBar.cs); not hit-testable, so dragging works over it -->
+      <controls:RgbWaveBar x:Name="WaveBar" Grid.Column="1" Margin="24,9,24,9"/>
+      <!-- Caption buttons must opt in to hit testing, otherwise WindowChrome treats them as caption -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal">
+        <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" ToolTip="Minimize"
+                WindowChrome.IsHitTestVisibleInChrome="True" Click="Minimize_Click"/>
+        <Button x:Name="MaxRestoreButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" ToolTip="Maximize"
+                WindowChrome.IsHitTestVisibleInChrome="True" Click="MaximizeRestore_Click"/>
+        <Button Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" ToolTip="Close"
+                WindowChrome.IsHitTestVisibleInChrome="True" Click="Close_Click"/>
+      </StackPanel>
+    </Grid>
+
+  <!-- SelectedIndex is bound so the Game Library can switch to another tab -->
+  <TabControl SelectedIndex="{Binding SelectedTabIndex}">
+    <!-- The options cogwheel sits at the right end of the tab row (TabControl template shows Tag there) -->
+    <TabControl.Tag>
+      <StackPanel Orientation="Horizontal">
+        <Button Style="{StaticResource Button.Caption}" Content="&#xE897;" FontSize="15" Width="40" ToolTip="Help (F1)" Click="Help_Click"/>
+        <Button Style="{StaticResource Button.Caption}" Content="&#xE713;" FontSize="15" Width="40" ToolTip="Options" Click="Options_Click"/>
+      </StackPanel>
+    </TabControl.Tag>
+    <!-- ======================= TAB 1: GAME INSPECTOR ======================= -->
+    <TabItem Header="Game Inspector">
+      <!-- Page scrolls vertically only when the window is shorter than ContentMinHeight -->
+      <controls:FitScrollViewer ContentMinHeight="640">
+      <!-- AllowDrop + Drop event (handled in code-behind) enables drag & drop of a folder -->
+      <Grid DataContext="{Binding Inspector}" AllowDrop="True" Drop="GameFolder_Drop" Background="Transparent">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="3*"/>
+          <ColumnDefinition Width="2*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
+          <Label DockPanel.Dock="Left" Content="Game folder:"/>
+          <Button DockPanel.Dock="Right" Content="Inspect" Command="{Binding InspectCommand}" Style="{StaticResource Button.Accent}"/>
+          <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseCommand}"/>
+          <TextBox Text="{Binding GameFolder, UpdateSourceTrigger=PropertyChanged}" ToolTip="Drop a game folder or .exe anywhere on this tab"/>
+        </DockPanel>
+
+        <!-- Left column scrolls on its own so the UnityExplorer section stays reachable; the log keeps its height -->
+        <ScrollViewer Grid.Row="1" Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
+        <StackPanel Margin="0,0,6,0">
+          <GroupBox Header="Detected">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <Label Content="Backend"/><TextBlock Grid.Column="1" Text="{Binding BackendText}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              <Label Grid.Row="1" Content="Unity version"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding UnityText}" VerticalAlignment="Center"/>
+              <Label Grid.Row="2" Content="Architecture"/><TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ArchText}" VerticalAlignment="Center"/>
+              <Label Grid.Row="3" Content="BepInEx"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BepinexText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </Grid>
+          </GroupBox>
+          <GroupBox Header="Recommendation">
+            <StackPanel>
+              <TextBlock Text="{Binding Recommendation}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+              <WrapPanel>
+                <Button Content="Download &amp; install" Command="{Binding InstallCommand}" Style="{StaticResource Button.Accent}"/>
+                <Button Content="Use local zip..." Command="{Binding InstallLocalCommand}"/>
+                <Button Content="Uninstall BepInEx" Command="{Binding UninstallCommand}"/>
+              </WrapPanel>
+              <ProgressBar Value="{Binding Progress}" Maximum="100" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+          </GroupBox>
+          <GroupBox Header="Next steps">
+            <StackPanel>
+              <TextBlock Text="{Binding NextSteps}" TextWrapping="Wrap" Margin="0,0,0,10" LineHeight="20"/>
+              <WrapPanel>
+                <Button Content="Open game folder" Command="{Binding OpenGameFolderCommand}"/>
+                <Button Content="Open BepInEx\plugins" Command="{Binding OpenPluginsCommand}"/>
+                <Button Content="Open BepInEx\config" Command="{Binding OpenConfigCommand}"/>
+                <Button Content="Open LogOutput.log" Command="{Binding OpenLogCommand}"/>
+              </WrapPanel>
+            </StackPanel>
+          </GroupBox>
+
+          <!-- UnityExplorer installer (yukieiji/UnityExplorer). DataContext = UnityExplorerViewModel -->
+          <GroupBox Header="UnityExplorer" DataContext="{Binding Explorer}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <Label Content="Installed"/>
+                <TextBlock Grid.Column="1" Text="{Binding InstalledText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Label Grid.Row="1" Content="Latest release"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+              <TextBlock Text="{Binding UpdateHint}" Foreground="{DynamicResource Brush.Success}" FontWeight="SemiBold" Margin="0,4,0,0"
+                         Visibility="{Binding ShowUpdate, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="{Binding RecommendationText}" TextWrapping="Wrap" Margin="0,8,0,6"/>
+              <Border Padding="10,6" Margin="0,0,0,8" CornerRadius="{DynamicResource Radius.M}" BorderThickness="1"
+                      BorderBrush="{DynamicResource Brush.Warning}" Background="#2A2414"
+                      Visibility="{Binding ShowWarnings, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding WarningText}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap"/>
+              </Border>
+              <DockPanel Margin="0,0,0,8">
+                <Label DockPanel.Dock="Left" Content="Asset"/>
+                <ComboBox ItemsSource="{Binding Assets}" SelectedItem="{Binding SelectedAsset}" DisplayMemberPath="Display"
+                          ToolTip="Assets of the latest release (filtered by UnityExplorerAssetPattern in the settings). Override the recommendation here."/>
+              </DockPanel>
+              <WrapPanel>
+                <Button Content="Check latest release" Command="{Binding CheckLatestCommand}"/>
+                <Button Content="Install / update" Command="{Binding InstallCommand}" Style="{StaticResource Button.Accent}"/>
+                <Button Content="Use local zip..." Command="{Binding InstallLocalCommand}" ToolTip="Offline: install a downloaded UnityExplorer BepInEx zip"/>
+                <Button Content="Uninstall" Command="{Binding UninstallCommand}" ToolTip="Removes only the files ModKit installed (manifest in BepInEx\ModKit)"/>
+                <Button Content="Open config folder" Command="{Binding OpenConfigFolderCommand}"/>
+                <Button Content="Repository" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource Button.Subtle}"/>
+              </WrapPanel>
+              <ProgressBar Value="{Binding Progress}" Maximum="100" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="{Binding NextSteps}" TextWrapping="Wrap" LineHeight="20" Margin="0,8,0,0"
+                         Visibility="{Binding ShowNextSteps, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+          </GroupBox>
+
+          <!-- UniTweak installer (crmbz0r/UniTweak, in-game value editor). DataContext = UniTweakViewModel -->
+          <GroupBox Header="UniTweak" DataContext="{Binding UniTweak}">
+            <StackPanel>
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                <Label Content="Installed"/>
+                <TextBlock Grid.Column="1" Text="{Binding InstalledText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Label Grid.Row="1" Content="Latest release"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LatestText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              </Grid>
+              <TextBlock Text="{Binding UpdateHint}" Foreground="{DynamicResource Brush.Success}" FontWeight="SemiBold" Margin="0,4,0,0"
+                         Visibility="{Binding ShowUpdate, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="{Binding RecommendationText}" TextWrapping="Wrap" Margin="0,8,0,6"/>
+              <Border Padding="10,6" Margin="0,0,0,8" CornerRadius="{DynamicResource Radius.M}" BorderThickness="1"
+                      BorderBrush="{DynamicResource Brush.Warning}" Background="#2A2414"
+                      Visibility="{Binding ShowWarnings, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding WarningText}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap"/>
+              </Border>
+              <DockPanel Margin="0,0,0,8">
+                <Label DockPanel.Dock="Left" Content="Asset"/>
+                <ComboBox ItemsSource="{Binding Assets}" SelectedItem="{Binding SelectedAsset}" DisplayMemberPath="Display"
+                          ToolTip="Assets of the latest release (filtered by UniTweakAssetPattern in the settings). Override the recommendation here."/>
+              </DockPanel>
+              <WrapPanel>
+                <Button Content="Check latest release" Command="{Binding CheckLatestCommand}"/>
+                <Button Content="Install / update" Command="{Binding InstallCommand}" Style="{StaticResource Button.Accent}"/>
+                <Button Content="Use local zip..." Command="{Binding InstallLocalCommand}" ToolTip="Offline: install a downloaded UniTweak zip"/>
+                <Button Content="Uninstall" Command="{Binding UninstallCommand}" ToolTip="Removes only the files ModKit installed (manifest in BepInEx\ModKit)"/>
+                <Button Content="Open config folder" Command="{Binding OpenConfigFolderCommand}"/>
+                <Button Content="Repository" Command="{Binding OpenRepositoryCommand}" Style="{StaticResource Button.Subtle}"/>
+              </WrapPanel>
+              <ProgressBar Value="{Binding Progress}" Maximum="100" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="{Binding NextSteps}" TextWrapping="Wrap" LineHeight="20" Margin="0,8,0,0"
+                         Visibility="{Binding ShowNextSteps, Converter={StaticResource BoolToVis}}"/>
+            </StackPanel>
+          </GroupBox>
+        </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Row="1" Grid.Column="1">
+          <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearLogCommand}"/>
+            <TextBlock Text="Log" Style="{StaticResource H}"/>
+          </DockPanel>
+          <TextBox Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" TextChanged="Log_TextChanged"/>
+        </DockPanel>
+      </Grid>
+      </controls:FitScrollViewer>
+    </TabItem>
+
+    <!-- ======================= TAB 2: DUMP.CS BROWSER ======================= -->
+    <TabItem Header="dump.cs Browser">
+      <!-- Page scrolls vertically only when the window is shorter than ContentMinHeight -->
+      <controls:FitScrollViewer ContentMinHeight="480">
+      <Grid DataContext="{Binding DumpBrowser}" AllowDrop="True" Drop="Dump_Drop" Background="Transparent">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,6">
+          <Button DockPanel.Dock="Left" Content="Open dump.cs..." Command="{Binding OpenCommand}" Style="{StaticResource Button.Accent}"/>
+          <!-- Recent files: a button that opens a ContextMenu listing the recent paths -->
+          <Button DockPanel.Dock="Left" Content="Recent ▾" Click="Recent_Click">
+            <Button.ContextMenu>
+              <ContextMenu ItemsSource="{Binding RecentFiles}">
+                <ContextMenu.ItemContainerStyle>
+                  <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                    <Setter Property="Header" Value="{Binding}"/>
+                    <!-- Inside an item template the DataContext is the item (a string),
+                         so we reach the ViewModel through the ContextMenu's own DataContext. -->
+                    <Setter Property="Command" Value="{Binding DataContext.OpenRecentCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                    <Setter Property="CommandParameter" Value="{Binding}"/>
+                  </Style>
+                </ContextMenu.ItemContainerStyle>
+              </ContextMenu>
+            </Button.ContextMenu>
+          </Button>
+          <Button DockPanel.Dock="Left" Content="Generate from game..." Command="{Binding GenerateFromGameCommand}"
+                  ToolTip="Run Il2CppDumper on an IL2CPP game and load the resulting dump.cs"/>
+          <Button DockPanel.Dock="Left" Content="Cancel" Command="{Binding CancelLoadCommand}" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+          <ProgressBar Value="{Binding Progress}" Maximum="100" Margin="6,0,0,6" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
+        </DockPanel>
+
+        <DockPanel Grid.Row="1" Margin="0,0,0,6">
+          <Label DockPanel.Dock="Left" Content="Search:"/>
+          <CheckBox DockPanel.Dock="Right" Content="Hide compiler-generated" IsChecked="{Binding HideCompilerGenerated}"
+                    ToolTip="Hide closures, iterators, async state machines and &lt;PrivateImplementationDetails&gt; (and their nested types) in the tree and search. View only, nothing is removed."/>
+          <CheckBox DockPanel.Dock="Right" Content="Regex" IsChecked="{Binding UseRegex}"/>
+          <CheckBox DockPanel.Dock="Right" Content="Fields/Props" IsChecked="{Binding SearchFields}"/>
+          <CheckBox DockPanel.Dock="Right" Content="Methods" IsChecked="{Binding SearchMethods}"/>
+          <CheckBox DockPanel.Dock="Right" Content="Classes" IsChecked="{Binding SearchClasses}"/>
+          <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{DynamicResource Font.Mono}"
+                   ToolTip="Case-insensitive substring (or regex). Results appear on the left."/>
+        </DockPanel>
+
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="380" MinWidth="200"/>
+            <ColumnDefinition Width="5"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+
+          <!-- Namespace/class tree. VirtualizingPanel settings make WPF only create
+               UI elements for visible rows, which keeps huge dumps fast. -->
+          <TreeView x:Name="TypeTree" ItemsSource="{Binding Namespaces}" SelectedItemChanged="TypeTree_SelectedItemChanged"
+                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                    Visibility="{Binding ShowTree, Converter={StaticResource BoolToVis}}">
+            <TreeView.Resources>
+              <!-- HierarchicalDataTemplate: how a NamespaceNode looks and where its children come from -->
+              <HierarchicalDataTemplate DataType="{x:Type vm:NamespaceNode}" ItemsSource="{Binding Types}">
+                <TextBlock Text="{Binding Display}" Foreground="{DynamicResource Brush.TextSecondary}"/>
+              </HierarchicalDataTemplate>
+              <DataTemplate DataType="{x:Type dump:DumpType}">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="{Binding Kind}" Width="62" Foreground="{DynamicResource Brush.Accent}" FontSize="11" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Name}"/>
+                </StackPanel>
+              </DataTemplate>
+            </TreeView.Resources>
+          </TreeView>
+
+          <ListBox ItemsSource="{Binding SearchResults}" SelectedItem="{Binding SelectedHit}" DisplayMemberPath="Display"
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                   FontFamily="{DynamicResource Font.Mono}" FontSize="12"
+                   Visibility="{Binding ShowSearch, Converter={StaticResource BoolToVis}}"/>
+
+          <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
+
+          <Grid Grid.Column="2" Margin="6,0,0,0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="2*"/>
+              <RowDefinition Height="5"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Copy type name" Command="{Binding CopyTypeNameCommand}"/>
+              <!-- Mono dumps only: opens the selected type's assembly in an installed ILSpy / dnSpy(Ex) -->
+              <Button DockPanel.Dock="Right" Content="Open in ILSpy/dnSpy" Command="{Binding OpenInDecompilerCommand}"
+                      ToolTip="Mono dumps only: open the type's assembly in an installed ILSpy or dnSpy (nothing is downloaded)"
+                      ToolTipService.ShowOnDisabled="True"/>
+              <TextBlock Text="{Binding TypeHeader}" FontFamily="{DynamicResource Font.Mono}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,6"/>
+            </DockPanel>
+            <WrapPanel Grid.Row="1">
+              <!-- No CommandParameter: the commands fall back to SelectedMember -->
+              <Button Content="Harmony Prefix" Command="{Binding CopyPrefixCommand}"/>
+              <Button Content="Harmony Postfix" Command="{Binding CopyPostfixCommand}"/>
+              <!-- Field/property access and method call are one button: the label follows the selected member -->
+              <Button Content="{Binding UsageButtonText}" Command="{Binding CopyUsageCommand}"/>
+              <Button Content="{Binding RawButtonText}" Command="{Binding CopyRawCommand}"
+                      ToolTip="{Binding RawButtonToolTip}" ToolTipService.ShowOnDisabled="True"/>
+            </WrapPanel>
+            <ListBox Grid.Row="2" ItemsSource="{Binding Members}" SelectedItem="{Binding SelectedMember}"
+                     VirtualizingPanel.IsVirtualizing="True" FontFamily="{DynamicResource Font.Mono}" FontSize="12"
+                     MouseDoubleClick="Members_DoubleClick">
+              <ListBox.ContextMenu>
+                <!-- ContextMenu inherits the ListBox's DataContext (the DumpBrowserViewModel).
+                     Right-clicking a row selects it first, so the commands act on SelectedMember. -->
+                <ContextMenu>
+                  <MenuItem Header="Copy Harmony Prefix" Command="{Binding CopyPrefixCommand}"/>
+                  <MenuItem Header="Copy Harmony Postfix" Command="{Binding CopyPostfixCommand}"/>
+                  <MenuItem Header="{Binding UsageMenuText}" Command="{Binding CopyUsageCommand}"/>
+                  <MenuItem Header="{Binding RawMenuText}" Command="{Binding CopyRawCommand}"/>
+                </ContextMenu>
+              </ListBox.ContextMenu>
+              <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type dump:DumpMember}">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="70"/>
+                      <ColumnDefinition Width="150"/>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Kind}" Foreground="{DynamicResource Brush.Accent}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Modifiers}" Foreground="{DynamicResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Signature}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="3" Text="{Binding AddressInfo}" Foreground="{DynamicResource Brush.Success}" Margin="12,0,4,0"/>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <GridSplitter Grid.Row="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+            <TextBox Grid.Row="4" Style="{StaticResource LogBox}" Text="{Binding Preview, Mode=OneWay}" Margin="0,4,0,0"/>
+          </Grid>
+        </Grid>
+
+        <TextBlock Grid.Row="3" Text="{Binding Status}" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,6,0,0"/>
+      </Grid>
+      </controls:FitScrollViewer>
+    </TabItem>
+
+    <!-- ======================= TAB 3: PLUGIN CREATOR ======================= -->
+    <TabItem Header="Plugin Creator">
+      <!-- Page scrolls vertically only when the window is shorter than ContentMinHeight -->
+      <controls:FitScrollViewer ContentMinHeight="560">
+      <Grid DataContext="{Binding Scaffolder}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="3*"/>
+          <ColumnDefinition Width="2*"/>
+        </Grid.ColumnDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
+          <StackPanel>
+            <GroupBox Header="Project">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                </Grid.RowDefinitions>
+                <Label Content="Game folder"/>
+                <TextBox Grid.Column="1" Text="{Binding GameFolder, UpdateSourceTrigger=LostFocus}"/>
+                <Button Grid.Column="2" Content="Browse..." Command="{Binding BrowseGameCommand}"/>
+
+                <Label Grid.Row="1" Content="Plugin name"/>
+                <TextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding PluginName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <Label Grid.Row="2" Content="GUID"/>
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Guid, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Grid.Row="2" Grid.Column="2" Content="Suggest" Command="{Binding ResetGuidCommand}"/>
+
+                <Label Grid.Row="3" Content="Version"/>
+                <TextBox Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Version, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <Label Grid.Row="4" Content="Author"/>
+                <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Author, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <Label Grid.Row="5" Content="Backend"/>
+                <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                  <RadioButton Content="IL2CPP (BepInEx 6)" IsChecked="{Binding IsIl2Cpp}"/>
+                  <RadioButton Content="Mono (BepInEx 5)" IsChecked="{Binding IsMono}"/>
+                  <TextBlock Text="{Binding DetectedBackend, StringFormat='detected: {0}'}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                </StackPanel>
+
+                <Label Grid.Row="6" Content="Target framework"/>
+                <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
+                  <TextBox Width="120" Text="{Binding TargetFrameworkOverride, UpdateSourceTrigger=PropertyChanged}" ToolTip="Leave empty for the default"/>
+                  <TextBlock Text="{Binding DefaultTfm, StringFormat='default: {0}  (e.g. net35 / net46 for old Mono games)'}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+                </StackPanel>
+
+                <Label Grid.Row="7" Content="Output folder"/>
+                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding OutputFolder, UpdateSourceTrigger=PropertyChanged}"/>
+                <Button Grid.Row="7" Grid.Column="2" Content="Browse..." Command="{Binding BrowseOutputCommand}"/>
+              </Grid>
+            </GroupBox>
+            <GroupBox Header="Options">
+              <WrapPanel>
+                <CheckBox Content="Post-build: copy DLL into BepInEx\plugins" IsChecked="{Binding PostBuildCopy}"/>
+                <CheckBox Content="Reference all interop assemblies (IL2CPP)" IsChecked="{Binding ReferenceAllInterop}" IsEnabled="{Binding IsIl2Cpp}"/>
+              </WrapPanel>
+            </GroupBox>
+            <WrapPanel>
+              <Button Content="Generate project" Command="{Binding GenerateCommand}" Style="{StaticResource Button.Accent}"/>
+              <Button Content="Open in Visual Studio" Command="{Binding OpenInVisualStudioCommand}"/>
+              <Button Content="Open in VS Code" Command="{Binding OpenInVsCodeCommand}"/>
+              <Button Content="Open project folder" Command="{Binding OpenProjectFolderCommand}"/>
+            </WrapPanel>
+            <TextBox Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" Height="160" Margin="0,6,6,0"/>
+          </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Column="1">
+          <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Content="Rescan" Command="{Binding ScanReferencesCommand}"/>
+            <Button DockPanel.Dock="Right" Content="Defaults" Command="{Binding ResetReferencesCommand}"
+                    ToolTip="Select only the default references again"/>
+            <TextBlock Text="References" Style="{StaticResource H}"/>
+          </DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+            <CheckBox DockPanel.Dock="Right" Content="Show framework assemblies" IsChecked="{Binding ShowFrameworkAssemblies}" VerticalAlignment="Center"
+                      ToolTip="mscorlib, System.*, netstandard, Microsoft.*, Mono.* from Managed. Usually not needed: the .NET Framework reference assemblies provide them."/>
+            <Label DockPanel.Dock="Left" Content="Filter"/>
+            <TextBox Text="{Binding ReferenceFilter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0"/>
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="{Binding ReferenceSummary}" TextWrapping="Wrap" Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4"/>
+          <!-- Every DLL of BepInEx\core, interop/Managed and plugins; defaults are preselected, required ones are locked -->
+          <ListBox ItemsSource="{Binding ReferencesView}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.IsVirtualizing="True">
+            <ListBox.GroupStyle>
+              <GroupStyle>
+                <GroupStyle.HeaderTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Accent}" Margin="0,8,0,2"/>
+                  </DataTemplate>
+                </GroupStyle.HeaderTemplate>
+              </GroupStyle>
+            </ListBox.GroupStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,3">
+                  <StackPanel Orientation="Horizontal">
+                    <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding IsUnlocked}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBlock x:Name="dot" Text="●  " Foreground="{DynamicResource Brush.Success}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="status" Text="{Binding Status, StringFormat='  ({0})'}" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding RelativePath}" Foreground="{DynamicResource Brush.TextSecondary}" FontSize="11" Margin="40,0,0,0"/>
+                </StackPanel>
+                <!-- DataTrigger: change the dot colour when a reference is missing -->
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Found}" Value="False">
+                    <Setter TargetName="dot" Property="Foreground" Value="{DynamicResource Brush.Error}"/>
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding Status}" Value="">
+                    <Setter TargetName="status" Property="Visibility" Value="Collapsed"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Grid>
+      </controls:FitScrollViewer>
+    </TabItem>
+
+    <!-- ======================= TAB 4: GAME LIBRARY ======================= -->
+    <TabItem Header="Game Library">
+      <!-- Page scrolls vertically only when the window is shorter than ContentMinHeight -->
+      <controls:FitScrollViewer ContentMinHeight="560">
+      <views:GameLibraryView DataContext="{Binding Library}"/>
+      </controls:FitScrollViewer>
+    </TabItem>
+
+    <!-- ======================= TAB 5: PLUGIN MANAGEMENT ======================= -->
+    <TabItem Header="Plugin Management">
+      <controls:FitScrollViewer ContentMinHeight="480">
+      <views:PluginManagementView DataContext="{Binding PluginManagement}"/>
+      </controls:FitScrollViewer>
+    </TabItem>
+  </TabControl>
+  </DockPanel>
+  </Border>
+</Window>

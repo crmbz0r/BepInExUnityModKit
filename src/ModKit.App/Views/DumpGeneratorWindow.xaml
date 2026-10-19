@@ -1,0 +1,207 @@
+<!--
+  DumpGeneratorWindow: "Generate dump.cs" (opened from the dump.cs Browser tab and the Game Library context menu).
+  DataContext = DumpGeneratorViewModel. Styles come from Themes/Theme.xaml.
+-->
+<Window x:Class="ModKit.App.Views.DumpGeneratorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ModKit.App.Controls"
+        Title="Generate dump.cs - BepInEx Unity ModKit" Width="1120" Height="780" MinWidth="900" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Brush.Background}" Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{DynamicResource Font.UI}" FontSize="{DynamicResource FontSize.Body}">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    <!-- Precheck text: green when OK, red otherwise -->
+    <Style x:Key="PrecheckText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Error}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding PrecheckOk}" Value="True">
+          <Setter Property="Foreground" Value="{DynamicResource Brush.Success}"/>
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+
+  <!-- Whole window scrolls vertically only when it is shorter than ContentMinHeight -->
+  <controls:FitScrollViewer ContentMinHeight="560">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <!-- Game folder -->
+    <DockPanel Margin="0,0,0,8">
+      <Label DockPanel.Dock="Left" Content="Game folder:"/>
+      <Button DockPanel.Dock="Right" Content="Browse..." Command="{Binding BrowseGameCommand}"/>
+      <TextBox Text="{Binding GameFolder, UpdateSourceTrigger=LostFocus}" ToolTip="Folder that contains the game .exe (IL2CPP: GameAssembly.dll, Mono: &lt;Name&gt;_Data\Managed)"/>
+    </DockPanel>
+
+    <!-- Non-blocking experimental warning banner -->
+    <Border Grid.Row="1" Margin="0,0,0,10" Padding="12,8" CornerRadius="{DynamicResource Radius.M}" BorderThickness="1"
+            BorderBrush="{DynamicResource Brush.Warning}" Background="#2A2414"
+            Visibility="{Binding ShowWarning, Converter={StaticResource BoolToVis}}">
+      <!-- ShowWarning is only ever true for IL2CPP games -->
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="{DynamicResource Font.Icons}" FontSize="16"
+                   Foreground="{DynamicResource Brush.Warning}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock Text="{Binding WarningText}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="420" MinWidth="320"/>
+        <ColumnDefinition Width="6"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,0,6,0">
+          <GroupBox Header="GAME">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+              <Label Content="Name"/>
+              <TextBox Grid.Column="1" Text="{Binding GameName, UpdateSourceTrigger=LostFocus}" ToolTip="Used for the Dumps\&lt;GameName&gt; folder"/>
+              <Label Grid.Row="1" Content="Unity version"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding UnityVersion}" VerticalAlignment="Center" Margin="0,0,0,6"/>
+              <Label Grid.Row="2" Content="Metadata"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MetadataText}" VerticalAlignment="Center" Margin="0,0,0,6" FontWeight="SemiBold"/>
+              <Label Grid.Row="3" Content="Backend"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding BackendText}" VerticalAlignment="Center" Margin="0,0,0,6" TextWrapping="Wrap"/>
+              <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="{Binding PrecheckText}" Style="{StaticResource PrecheckText}" Margin="0,4,0,0"/>
+            </Grid>
+          </GroupBox>
+
+          <GroupBox Header="DUMPER (IL2CPPDUMPER)" Visibility="{Binding IsIl2Cpp, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+              <TextBlock Text="Installed" Style="{StaticResource Text.Secondary}" FontSize="{DynamicResource FontSize.Small}"/>
+              <TextBlock Text="{Binding ToolText}" TextWrapping="Wrap" Margin="0,0,0,6" ToolTip="{Binding ToolPath}"/>
+              <TextBlock Text="Runtime" Style="{StaticResource Text.Secondary}" FontSize="{DynamicResource FontSize.Small}"/>
+              <TextBlock Text="{Binding RuntimeText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+              <TextBlock Text="Source" Style="{StaticResource Text.Secondary}" FontSize="{DynamicResource FontSize.Small}"/>
+              <TextBlock Text="{Binding SourceText}" TextWrapping="Wrap" Margin="0,0,0,10" FontFamily="{DynamicResource Font.Mono}" FontSize="12"/>
+              <WrapPanel>
+                <Button Content="Check for updates" Command="{Binding CheckForUpdatesCommand}"/>
+                <Button Content="Use local copy..." Command="{Binding UseLocalCopyCommand}" ToolTip="Install from a downloaded Il2CppDumper zip, folder or Il2CppDumper.exe (offline)"/>
+                <Button Content="Dumper source..." Command="{Binding EditSourceCommand}"/>
+                <Button Content="Open tool folder" Command="{Binding OpenToolFolderCommand}" Style="{StaticResource Button.Subtle}"/>
+              </WrapPanel>
+            </StackPanel>
+          </GroupBox>
+
+          <GroupBox Header="MONO ASSEMBLIES" Visibility="{Binding IsMono, Converter={StaticResource BoolToVis}}">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Secondary}" Margin="0,0,0,8"
+                         Text="Built-in Mono.Cecil reader, nothing is downloaded. Tick the DLLs from Managed that should go into dump.cs (game assemblies are preselected)."/>
+              <WrapPanel Margin="0,0,0,4">
+                <Button Content="Game only" Command="{Binding SelectGameAssembliesCommand}" Style="{StaticResource Button.Subtle}"
+                        ToolTip="Assembly-CSharp*, Assembly-UnityScript* and other non-Unity, non-System DLLs"/>
+                <Button Content="All" Command="{Binding SelectAllAssembliesCommand}" Style="{StaticResource Button.Subtle}"
+                        ToolTip="Include UnityEngine, mscorlib, System ... (much larger dump.cs)"/>
+                <Button Content="None" Command="{Binding SelectNoAssembliesCommand}" Style="{StaticResource Button.Subtle}"/>
+                <TextBlock Text="{Binding AssemblyCountText}" VerticalAlignment="Center" Margin="6,0,0,0" Style="{StaticResource Text.Secondary}"/>
+              </WrapPanel>
+              <ListBox ItemsSource="{Binding Assemblies}" MaxHeight="240" MinHeight="80"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="70"/>
+                      </Grid.ColumnDefinitions>
+                      <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding FileName}" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource Font.Mono}" FontSize="12"/>
+                      </CheckBox>
+                      <TextBlock x:Name="tag" Grid.Column="1" Text="{Binding Tag}" Margin="8,0" VerticalAlignment="Center"
+                                 FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.Success}"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                 FontSize="{DynamicResource FontSize.Small}" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                    </Grid>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding IsFramework}" Value="True">
+                        <Setter TargetName="tag" Property="Foreground" Value="{DynamicResource Brush.TextSecondary}"/>
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </GroupBox>
+
+          <GroupBox Header="RUN">
+            <StackPanel>
+              <WrapPanel>
+                <Button Content="Generate dump.cs" Command="{Binding GenerateCommand}" Style="{StaticResource Button.Accent}"/>
+                <Button Content="Cancel" Command="{Binding CancelCommand}"/>
+              </WrapPanel>
+              <ProgressBar Margin="0,4,6,8" Maximum="100" Value="{Binding Progress}" IsIndeterminate="{Binding ProgressIndeterminate}"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+              <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Style="{StaticResource Text.Secondary}"/>
+            </StackPanel>
+          </GroupBox>
+        </StackPanel>
+      </ScrollViewer>
+
+      <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
+
+      <Grid Grid.Column="2" Margin="6,0,0,0">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*" MinHeight="80"/>
+          <RowDefinition Height="6"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="2*" MinHeight="80"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Open dumps folder" Command="{Binding OpenDumpsFolderCommand}"/>
+          <Button DockPanel.Dock="Right" Content="Open folder" Command="{Binding OpenSelectedDumpFolderCommand}"/>
+          <Button DockPanel.Dock="Right" Content="Load" Command="{Binding LoadSelectedDumpCommand}" Style="{StaticResource Button.Accent}"/>
+          <Button DockPanel.Dock="Right" Content="&#xE72C;" FontFamily="{DynamicResource Font.Icons}" ToolTip="Refresh list"
+                  Command="{Binding RefreshDumpListCommand}" Style="{StaticResource Button.Subtle}"/>
+          <TextBlock Text="Existing dumps" Style="{StaticResource H}"/>
+        </DockPanel>
+        <ListBox x:Name="DumpList" Grid.Row="1" ItemsSource="{Binding Dumps}" SelectedItem="{Binding SelectedDump}"
+                 MouseDoubleClick="DumpList_DoubleClick" Margin="0,0,0,4">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="130"/>
+                  <ColumnDefinition Width="80"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Date}"/>
+                <TextBlock Grid.Column="1" Text="{Binding Size}" Foreground="{DynamicResource Brush.TextSecondary}"/>
+                <TextBlock Grid.Column="2" Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource Font.Mono}" FontSize="12"/>
+                <TextBlock x:Name="cs" Grid.Column="3" Text="{Binding DumpCsText}" Foreground="{DynamicResource Brush.Success}" Margin="10,0,0,0"/>
+              </Grid>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasDumpCs}" Value="False">
+                  <Setter TargetName="cs" Property="Foreground" Value="{DynamicResource Brush.Error}"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+
+        <DockPanel Grid.Row="3" Margin="0,6,0,0">
+          <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearLogCommand}"/>
+          <TextBlock Text="Log" Style="{StaticResource H}"/>
+        </DockPanel>
+        <TextBox Grid.Row="4" Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" TextChanged="Log_TextChanged" Margin="0"/>
+      </Grid>
+    </Grid>
+  </Grid>
+  </controls:FitScrollViewer>
+</Window>

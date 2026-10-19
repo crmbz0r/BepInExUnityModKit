@@ -1,0 +1,94 @@
+// Image 0: mscorlib.dll - 0
+// Image 1: Assembly-CSharp.dll - 1500
+
+// Namespace: 
+public class GlobalThing // TypeDefIndex: 1
+{
+	// Fields
+	public int counter; // 0x10
+
+	// Methods
+
+	// RVA: 0x100 Offset: 0x100 VA: 0x180000100
+	public void .ctor() { }
+}
+
+// Namespace: Game.Player
+[Serializable]
+public class PlayerController : MonoBehaviour, IDamageable // TypeDefIndex: 1501
+{
+	// Fields
+	private float health; // 0x18
+	public static PlayerController Instance; // 0x0
+	public const int MaxLevel = 99;
+	private Dictionary<string, int> inventory; // 0x20
+
+	// Properties
+	public float Health { get; set; }
+	public bool IsDead { get; }
+	public int this[int index] { get; }
+
+	// Methods
+
+	// RVA: 0x1A2B3C Offset: 0x1A1B3C VA: 0x1801A2B3C
+	public void .ctor() { }
+
+	// RVA: 0x1A2C00 Offset: 0x1A1C00 VA: 0x1801A2C00 Slot: 5
+	public virtual void TakeDamage(float amount, DamageType type = 0) { }
+
+	// RVA: 0x1A2D00 Offset: 0x1A1D00 VA: 0x1801A2D00
+	public static PlayerController FindPlayer(string name) { }
+
+	// RVA: 0x1A2E00 Offset: 0x1A1E00 VA: 0x1801A2E00
+	private bool TryGetItem(string id, out int count, ref Dictionary<string, int> cache) { }
+
+	// RVA: 0x1A2F00 Offset: 0x1A1F00 VA: 0x1801A2F00
+	public T GetComponentInChildren<T>() { }
+	/* GenericInstMethod :
+	|
+	|-RVA: 0x1A3000 Offset: 0x1A2000 VA: 0x1801A3000
+	|-PlayerController.GetComponentInChildren<object>
+	*/
+}
+
+// Namespace: Game.Player
+public enum DamageType // TypeDefIndex: 1502
+{
+	// Fields
+	public int value__; // 0x0
+	public const DamageType Physical = 0;
+	public const DamageType Fire = 1;
+}
+
+// Namespace: Game.Player
+public interface IDamageable // TypeDefIndex: 1503
+{
+	// Methods
+
+	// RVA: -1 Offset: -1 Slot: 4
+	public abstract void TakeDamage(float amount, DamageType type) { }
+}
+
+// Namespace: Game.Data
+public struct ItemStack // TypeDefIndex: 1504
+{
+	// Fields
+	public int id; // 0x10
+	public int amount; // 0x14
+}
+
+// Namespace: Game.Data
+public sealed class Registry<TKey, TValue> : Object // TypeDefIndex: 1505
+{
+	// Methods
+
+	// RVA: 0x2000 Offset: 0x1F00 VA: 0x180002000
+	public TValue Get(TKey key) { }
+}
+
+// Namespace: Game.Player
+private sealed class PlayerController.<>c // TypeDefIndex: 1506
+{
+	// Fields
+	public static readonly PlayerController.<>c <>9; // 0x0
+}

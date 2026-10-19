@@ -1,0 +1,18 @@
+<!-- Small "enter a name" dialog (used for saving plugin profiles). Use PromptWindow.Ask(...). -->
+<Window x:Class="ModKit.App.Views.PromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="440" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="pack://application:,,,/Assets/ModKit.ico"
+        Background="{DynamicResource Brush.Background}" Foreground="{DynamicResource Brush.TextPrimary}"
+        FontFamily="{DynamicResource Font.UI}" FontSize="{DynamicResource FontSize.Body}">
+  <StackPanel Margin="16">
+    <TextBlock x:Name="MessageText" TextWrapping="Wrap" Margin="0,0,0,10"/>
+    <TextBox x:Name="Input" Margin="0,0,0,14"/>
+    <DockPanel LastChildFill="False">
+      <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="0"/>
+      <Button DockPanel.Dock="Right" Content="OK" IsDefault="True" Click="Ok_Click" Style="{StaticResource Button.Accent}"/>
+    </DockPanel>
+  </StackPanel>
+</Window>
