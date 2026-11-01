@@ -1,6 +1,6 @@
 # BepInEx Unity ModKit
 
-[![CI](https://github.com/crmbz0r/BepInExUnityModKit/actions/workflows/ci.yml/badge.svg)](https://github.com/crmbz0r/BepInExUnityModKit/actions/workflows/ci.yml)
+[![CI](https://gitlab.com/crmbz0r/BepInEx_Unity_ModKit/actions/workflows/ci.yml/badge.svg)](https://gitlab.com/crmbz0r/BepInEx_Unity_ModKit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platform: Windows 10/11](https://img.shields.io/badge/platform-Windows%2010%2F11-informational)
 
@@ -14,7 +14,7 @@ A Windows toolkit for **modding Unity games with [BepInEx](https://github.com/Be
 
 | Tab | What it is for |
 |---|---|
-| **Game Inspector** | Tells you what kind of game a folder is (Mono or IL2CPP, Unity version, 32/64-bit) and installs, updates or removes the matching BepInEx. One-click install of [UnityExplorer](https://github.com/yukieiji/UnityExplorer) and [UniTweak](https://github.com/crmbz0r/UniTweak). |
+| **Game Inspector** | Tells you what kind of game a folder is (Mono or IL2CPP, Unity version, 32/64-bit) and installs, updates or removes the matching BepInEx. One-click install of [UnityExplorer](https://github.com/yukieiji/UnityExplorer) and [UniTweak](https://gitlab.com/crmbz0r/unitweak). |
 | **dump.cs Browser** | Browse every class, method and field of a game and copy ready-made Harmony code. Can generate the `dump.cs` for you (IL2CPP through Il2CppDumper, Mono with a built-in reader). |
 | **Plugin Creator** | Creates a plugin project (`.csproj`, `Plugin.cs`, an example patch, a build-and-deploy script) with the right references for the game. |
 | **Game Library** | Finds the Unity games on your PC (Steam, Epic, GOG and your own folders), shows their BepInEx status, updates several at once, and backs up or restores a game's BepInEx. |
@@ -24,7 +24,7 @@ Everything has a built-in **Help** (the **?** button or **F1**) that explains ea
 
 ## Download
 
-Download the zip from the [**Releases**](https://github.com/crmbz0r/BepInExUnityModKit/releases) page, unzip it anywhere and run `BepInExUnityModKit.exe`. It is a single self-contained file: no installer and no .NET installation needed. Requires Windows 10 or 11 (64-bit). The exe is also available on its own.
+Download the zip from the [**Releases**](https://gitlab.com/crmbz0r/BepInEx_Unity_ModKit/releases) page, unzip it anywhere and run `BepInExUnityModKit.exe`. It is a single self-contained file: no installer and no .NET installation needed. Requires Windows 10 or 11 (64-bit). The exe is also available on its own.
 
 > ModKit is not code-signed, so Windows SmartScreen may show a warning the first time ("More info", then "Run anyway"). Each release has a `SHA256SUMS.txt` to verify your download, and you can build the exe yourself from this repository (see below).
 
@@ -78,7 +78,7 @@ The games, paths and plugins in the screenshots are made up.
 You need Windows 10/11 and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-git clone https://github.com/crmbz0r/BepInExUnityModKit.git
+git clone https://gitlab.com/crmbz0r/BepInEx_Unity_ModKit.git
 cd BepInExUnityModKit
 dotnet test
 .\publish.ps1        # runs the tests, then writes the single-file exe to .\publish
@@ -88,7 +88,7 @@ You can also open `ModKit.sln` in Visual Studio 2022 (17.8 or newer, ".NET deskt
 
 ## Credits and licenses
 
-ModKit is released under the [MIT License](LICENSE). It uses [Mono.Cecil](https://github.com/jbevain/cecil) and the [.NET Community Toolkit](https://github.com/CommunityToolkit/dotnet) (both MIT). It downloads, only on request, [BepInEx](https://github.com/BepInEx/BepInEx), [Il2CppDumper](https://github.com/c01ns/Il2CppDumper), [UnityExplorer](https://github.com/yukieiji/UnityExplorer) and [UniTweak](https://github.com/crmbz0r/UniTweak) from their own repositories; they stay under their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+ModKit is released under the [MIT License](LICENSE). It uses [Mono.Cecil](https://github.com/jbevain/cecil) and the [.NET Community Toolkit](https://github.com/CommunityToolkit/dotnet) (both MIT). It downloads, only on request, [BepInEx](https://github.com/BepInEx/BepInEx), [Il2CppDumper](https://github.com/c01ns/Il2CppDumper), [UnityExplorer](https://github.com/yukieiji/UnityExplorer) and [UniTweak](https://gitlab.com/crmbz0r/unitweak) from their own repositories; they stay under their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Disclaimer
 
