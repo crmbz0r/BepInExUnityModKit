@@ -10,4 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
+  <!-- Files the Plugin Creator writes into new projects (read by PluginScaffolder.Template). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Templates\*" LogicalName="ModKit.Templates.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

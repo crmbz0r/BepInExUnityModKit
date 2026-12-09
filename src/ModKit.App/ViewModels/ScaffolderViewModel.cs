@@ -28,7 +28,7 @@ public sealed partial class ReferenceItem : ObservableObject
     [ObservableProperty] private bool isSelected;
 }
 
-public sealed partial class ScaffolderViewModel : ObservableObject
+public sealed partial class ScaffolderViewModel : ObservableObject   // project list: ScaffolderViewModel.Projects.cs
 {
     private readonly MainViewModel _main;
     private bool _guidEdited;
@@ -44,6 +44,7 @@ public sealed partial class ScaffolderViewModel : ObservableObject
         ReferencesView = CollectionViewSource.GetDefaultView(ReferenceItems);
         ReferencesView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ReferenceItem.Group)));
         ReferencesView.Filter = o => o is ReferenceItem r && FilterReference(r);
+        InitProjects();
     }
 
     [ObservableProperty] private string gameFolder = "";
@@ -172,7 +173,7 @@ public sealed partial class ScaffolderViewModel : ObservableObject
     private void Generate()
     {
         if (string.IsNullOrWhiteSpace(PluginName)) { Dialogs.Error("Plugin name is required."); return; }
-        if (!Directory.Exists(GameFolder) && !Dialogs.Confirm("Game folder not set or missing. Generate anyway (you can set GameDir in the .csproj later)?")) return;
+        if (!Directory.Exists(GameFolder) && !Dialogs.Confirm("Game folder not set or missing. Generate anyway (you can set the game folder on line 3 of project.txt later)?")) return;
         var selected = ReferenceItems.Where(r => r.IsSelected).Select(r => r.Candidate.ToInfo()).ToList();
         var missing = selected.Where(r => r.Required && !r.Found).ToList();
         var dupes = selected.GroupBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).ToList();
@@ -200,7 +201,8 @@ public sealed partial class ScaffolderViewModel : ObservableObject
                 TargetFrameworkOverride = string.IsNullOrWhiteSpace(TargetFrameworkOverride) ? null : TargetFrameworkOverride
             });
             LastProjectDir = target;
-            Log = "Created:\n" + string.Join("\n", files) + "\n\nBuild with: dotnet build -c Release   (or run build-and-deploy.ps1)";
+            Log = "Created:\n" + string.Join("\n", files) + "\n\nBuild with \"Build & deploy\" in My projects, or run build-and-deploy.ps1 in the project folder.";
+            RememberProject(target);
             _main.Settings.Author = Author;
             _main.Settings.LastOutputFolder = OutputFolder;
             _main.SaveSettings();
@@ -208,31 +210,25 @@ public sealed partial class ScaffolderViewModel : ObservableObject
         catch (Exception ex) { Dialogs.Error(Dialogs.Describe(ex)); }
     }
 
+    // The open buttons act on the project selected in "My projects" (a new project is selected after Generate).
     [RelayCommand]
     private void OpenInVisualStudio()
     {
-        if (!EnsureProject()) return;
+        if (SelectedFolder() is not { } dir) return;
         var vs = EditorLocator.FindVisualStudio();
-        var sln = Directory.EnumerateFiles(LastProjectDir!, "*.sln").FirstOrDefault();
         if (vs == null) { Dialogs.Error("Visual Studio was not found (vswhere.exe missing)."); return; }
-        Process.Start(new ProcessStartInfo(vs, $"\"{sln}\"") { UseShellExecute = false });
+        var target = Directory.EnumerateFiles(dir, "*.sln").FirstOrDefault() ?? Directory.EnumerateFiles(dir, "*.csproj").FirstOrDefault() ?? dir;
+        Process.Start(new ProcessStartInfo(vs, $"\"{target}\"") { UseShellExecute = false });
     }
 
     [RelayCommand]
     private void OpenInVsCode()
     {
-        if (!EnsureProject()) return;
+        if (SelectedFolder() is not { } dir) return;
         var code = EditorLocator.FindVsCode();
         if (code == null) { Dialogs.Error("VS Code was not found."); return; }
-        Process.Start(new ProcessStartInfo(code, $"\"{LastProjectDir}\"") { UseShellExecute = false });
+        Process.Start(new ProcessStartInfo(code, $"\"{dir}\"") { UseShellExecute = false });
     }
 
-    [RelayCommand] private void OpenProjectFolder() { if (EnsureProject()) Dialogs.OpenPath(LastProjectDir!); }
-
-    private bool EnsureProject()
-    {
-        if (LastProjectDir != null && Directory.Exists(LastProjectDir)) return true;
-        Dialogs.Error("Generate a project first.");
-        return false;
-    }
+    [RelayCommand] private void OpenProjectFolder() { if (SelectedFolder() is { } dir) Dialogs.OpenPath(dir); }
 }

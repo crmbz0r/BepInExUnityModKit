@@ -2,6 +2,11 @@
 
 All notable changes to BepInEx Unity ModKit. The project uses `0.x` versions; small changes bump only the patch number.
 
+## 0.7.1
+- **Plugin Creator:** new projects use a reusable build setup. `project.txt` holds the plugin name, version and game folder (one per line; the game folder can also come from a `gamepath.txt` in a parent folder). The csproj's generic part and `build-and-deploy.ps1` contain no names or paths, so they can be copied to other projects unchanged. The build generates `PluginInfo.Name`/`.Version`; the deploy script checks for a running game, verifies the copy and can pack a release zip (`-Publish`). Mono plugins keep themselves alive with `HideAndDontSave`. The templates live in `src/ModKit.Core/Templates`.
+- **Plugin Creator: My projects.** Generated projects are remembered (`ModKit.projects.json`) and listed newest change first, with version, game, backend and build status. Open the folder, Visual Studio or VS Code, Build & deploy / Build only through the project's script, edit `project.txt`, start a new project for the same game, or remove a project from the list (its folder stays). "Add existing..." picks up older project folders; on the first start the output folder is searched once.
+- The repository is back on GitHub (release workflow, CI, issue templates restored; README links fixed). `publish.ps1 -Release` checks that everything is committed and the CHANGELOG has the version, then pushes `main` and the tag, which starts the GitHub release build.
+
 ## 0.7.0
 - **Plugin Management:** drag `.zip` plugin downloads onto the list (the archive is inspected and each file goes where BepInEx expects it), an **Open config** button for a plugin's settings file, and **profiles** (saved sets of enabled plugins per game).
 - **Game Library:** **Back up...** and **Restore...** for a game's BepInEx state, and an offer to back up first when updating a game that already has BepInEx.

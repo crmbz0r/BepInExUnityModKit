@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>BepInExUnityModKit</AssemblyName>
     <RootNamespace>ModKit.App</RootNamespace>
-    <Version>0.7.0</Version>
+    <Version>0.7.1</Version>
     <Product>BepInEx Unity ModKit</Product>
     <Authors>crmbz0r</Authors>
     <Copyright>Copyright (c) 2026 crmbz0r</Copyright>

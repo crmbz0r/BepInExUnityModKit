@@ -1,0 +1,78 @@
+  <!-- ===================== GENERIC BUILD SETUP (copy unchanged) =====================
+       project.txt, next to this .csproj, one entry per line:
+         1. plugin name   -> assembly name, root namespace, DLL name, BepInEx\plugins\<name> folder
+         2. version       -> assembly version and PluginInfo.Version
+         3. game folder   -> the one with the game .exe, BepInEx and <Game>_Data (optional, see below)
+       Game folder, in this order: -p:GameDir=... on the command line, line 3, else the first line of the nearest
+       gamepath.txt in this or a parent folder (one gamepath.txt can serve several projects).
+       The build writes PluginInfo.g.cs (class <name>.PluginInfo with Name and Version constants), so the plugin code
+       never repeats them: [BepInPlugin(Guid, PluginInfo.Name, PluginInfo.Version)].
+       Post-build copies the DLL to <GameDir>\BepInEx\plugins\<DeployFolder>\. -p:DeployToGame=false skips that
+       (build-and-deploy.ps1 does its own deploy and passes it). -->
+
+  <PropertyGroup>
+    <ProjectFile>$(MSBuildProjectDirectory)\project.txt</ProjectFile>
+    <!-- Padded with line breaks so the line pattern below always matches, even with missing lines. -->
+    <_ProjectText Condition="Exists('$(ProjectFile)')">$([System.IO.File]::ReadAllText('$(ProjectFile)'))&#10;&#10;&#10;</_ProjectText>
+    <_ProjectLines>(?s)^([^\r\n]*)\r?\n([^\r\n]*)\r?\n([^\r\n]*)\r?\n.*$</_ProjectLines>
+    <PluginName>$([System.Text.RegularExpressions.Regex]::Replace('$(_ProjectText)', '$(_ProjectLines)', '$1').Trim())</PluginName>
+    <PluginVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(_ProjectText)', '$(_ProjectLines)', '$2').Trim())</PluginVersion>
+    <_ProjectGameDir>$([System.Text.RegularExpressions.Regex]::Replace('$(_ProjectText)', '$(_ProjectLines)', '$3').Trim())</_ProjectGameDir>
+
+    <AssemblyName Condition="'$(PluginName)' != ''">$(PluginName)</AssemblyName>
+    <RootNamespace Condition="'$(PluginName)' != ''">$(PluginName)</RootNamespace>
+    <Version Condition="'$(PluginVersion)' != ''">$(PluginVersion)</Version>
+
+    <GameDir Condition="'$(GameDir)' == ''">$(_ProjectGameDir)</GameDir>
+    <GamePathFile Condition="'$(GameDir)' == ''">$([MSBuild]::GetPathOfFileAbove('gamepath.txt', '$(MSBuildProjectDirectory)'))</GamePathFile>
+    <GameDir Condition="'$(GameDir)' == '' And '$(GamePathFile)' != ''">$([System.IO.File]::ReadAllText('$(GamePathFile)').Trim())</GameDir>
+    <GameDir>$(GameDir.TrimEnd('\'))</GameDir>
+    <!-- The <Game>_Data folder next to the .exe, found by name so this works for any Unity game. -->
+    <GameDataDir Condition="'$(GameDataDir)' == '' And '$(GameDir)' != '' And Exists('$(GameDir)')">$([System.IO.Directory]::GetDirectories('$(GameDir)', '*_Data'))</GameDataDir>
+    <Managed>$(GameDataDir)\Managed</Managed>
+    <BepDir>$(GameDir)\BepInEx\core</BepDir>
+
+    <!-- Folder inside BepInEx\plugins; defaults to the assembly name. -->
+    <DeployFolder Condition="'$(DeployFolder)' == ''">$(AssemblyName)</DeployFolder>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">true</DeployToGame>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- Keep local paths out of the shared DLL. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PathMap>$(MSBuildProjectDirectory)=$(AssemblyName)</PathMap>
+    <PluginInfoFile>$(MSBuildProjectDirectory)\PluginInfo.g.cs</PluginInfoFile>
+  </PropertyGroup>
+
+  <Target Name="CheckProjectSettings" BeforeTargets="BeforeResolveReferences">
+    <Error Condition="!Exists('$(ProjectFile)')"
+           Text="Missing project.txt next to $(MSBuildProjectFile). Line 1: plugin name, line 2: version, line 3: game folder (optional if a gamepath.txt exists in a parent folder)." />
+    <Error Condition="'$(PluginName)' == '' Or '$(PluginVersion)' == ''"
+           Text="project.txt: line 1 must be the plugin name and line 2 the version (e.g. 1.0.0)." />
+    <Error Condition="'$(GameDir)' == ''"
+           Text="$(AssemblyName): no game folder. Put it on line 3 of project.txt, or in a gamepath.txt in a parent folder, or pass -p:GameDir=..." />
+    <Error Condition="'$(GameDir)' != '' And !Exists('$(GameDir)')"
+           Text="$(AssemblyName): game folder '$(GameDir)' does not exist." />
+    <Error Condition="Exists('$(GameDir)') And !Exists('$(BepDir)')"
+           Text="$(AssemblyName): '$(BepDir)' not found. Install BepInEx into the game first." />
+    <Error Condition="Exists('$(GameDir)') And ('$(GameDataDir)' == '' Or $(GameDataDir.Contains(';')))"
+           Text="$(AssemblyName): expected exactly one *_Data folder in '$(GameDir)' (found: '$(GameDataDir)')." />
+  </Target>
+
+  <!-- Writes PluginInfo.g.cs next to the project (so the editor sees it too) and makes sure it is compiled exactly once. -->
+  <Target Name="GeneratePluginInfo" BeforeTargets="BeforeCompile;CoreCompile" DependsOnTargets="CheckProjectSettings">
+    <ItemGroup>
+      <_PluginInfoLine Include="// Generated from project.txt by the build. Do not edit." />
+      <_PluginInfoLine Include="namespace $(RootNamespace) { internal static class PluginInfo { public const string Name = &quot;$(PluginName)&quot;%3B public const string Version = &quot;$(PluginVersion)&quot;%3B } }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(PluginInfoFile)" Lines="@(_PluginInfoLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Remove="$(PluginInfoFile)" />
+      <Compile Include="$(PluginInfoFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="DeployToPlugins" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true' And '$(GameDir)' != '' And Exists('$(GameDir)\BepInEx\plugins')">
+    <MakeDir Directories="$(GameDir)\BepInEx\plugins\$(DeployFolder)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\BepInEx\plugins\$(DeployFolder)" />
+    <Message Importance="high" Text="Deployed $(TargetFileName) to $(GameDir)\BepInEx\plugins\$(DeployFolder)" />
+  </Target>

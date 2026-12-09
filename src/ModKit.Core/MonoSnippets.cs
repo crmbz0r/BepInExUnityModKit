@@ -94,7 +94,7 @@ public static class MonoSnippets
 
         var sb = new StringBuilder();
         Usings(sb, owner, useTargetMethod);
-        sb.AppendLine("// Mono / BepInEx 5 (HarmonyLib). Register with: new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();");
+        sb.AppendLine("// Mono / BepInEx 5 (HarmonyLib). Register with: new Harmony(Plugin.PluginGuid).PatchAll();");
         sb.AppendLine("// Original: " + m.RawLine);
 
         string returnType;

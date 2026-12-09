@@ -41,7 +41,7 @@ public static class SnippetGenerator
         string patchClass = $"{SafeIdent(m.Owner.Name)}_{SafeIdent(m.Name)}_Patch";
         bool isStatic = m.IsStatic;
 
-        sb.AppendLine("// Requires: using HarmonyLib;  Register with: new Harmony(MyPluginInfo.PLUGIN_GUID).PatchAll();");
+        sb.AppendLine("// Requires: using HarmonyLib;  Register with: new Harmony(Plugin.PluginGuid).PatchAll();");
         if (m.RawAddressLine != null && m.Kind == MemberKind.Method) sb.AppendLine("// " + m.RawAddressLine.TrimStart('/', ' '));
         sb.AppendLine("// Original: " + m.RawLine);
 

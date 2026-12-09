@@ -94,8 +94,18 @@ public class GeneratorTests
             var csproj = File.ReadAllText(files.Single(f => f.EndsWith(".csproj")));
             var plugin = File.ReadAllText(files.Single(f => f.EndsWith("Plugin.cs")));
             var ps1 = File.ReadAllText(files.Single(f => f.EndsWith(".ps1")));
-            Assert.Contains("[BepInPlugin(MyPluginInfo.PLUGIN_GUID", plugin);
-            Assert.Contains("--configuration $Configuration `", ps1);
+            var projectTxt = File.ReadAllText(files.Single(f => f.EndsWith("project.txt")));
+            Assert.Equal("MyCoolMod\n1.0.0\nC:\\Games\\Test\n", projectTxt);
+            Assert.Contains("[BepInPlugin(PluginGuid, PluginInfo.Name, PluginInfo.Version)]", plugin);
+            Assert.Contains("public const string PluginGuid = \"com.alex.mycoolmod\";", plugin);
+            // Generic parts: no game path or plugin name baked into the csproj build setup or the script
+            Assert.Contains("GENERIC BUILD SETUP", csproj);
+            Assert.Contains("project.txt", csproj);
+            Assert.DoesNotContain(@"C:\Games\Test", csproj);
+            Assert.DoesNotContain("<AssemblyName>", csproj);
+            Assert.Contains("-match \"project\\.txt\"", ps1);
+            Assert.DoesNotContain("MyCoolMod", ps1);
+            Assert.Contains(files, f => f.EndsWith(".gitignore"));
             if (backend == ScriptingBackend.IL2CPP)
             {
                 Assert.Contains("<TargetFramework>net6.0</TargetFramework>", csproj);

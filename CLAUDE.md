@@ -5,7 +5,7 @@ ModKit is a Windows WPF tool (.NET 8) for modding Unity games. It covers:
 - **Game Inspector** detects the backend (IL2CPP/Mono), Unity version, architecture and BepInEx state. It also downloads and installs the matching BepInEx build and can uninstall it.
 - **dump.cs Browser** has a namespace tree, search, a "hide compiler-generated" filter, and Harmony/Il2CppInterop snippet generation. Access and call share one button/menu item (`SnippetGenerator.MemberUsage` / `UsageLabel`): FieldAccess and MethodCall fall back to each other, so separate buttons copied identical text.
 - **Generate dump.cs** runs Il2CppDumper (IL2CPP) or a built-in Mono.Cecil writer (Mono), then opens the result in the browser.
-- **Plugin Creator** generates a ready-to-build plugin project: `.csproj`, `.sln`, `Plugin.cs`, an example patch and `build-and-deploy.ps1`. The reference list has checkboxes.
+- **Plugin Creator** generates a ready-to-build plugin project: `project.txt` (name, version, game folder), `.csproj` (per-plugin part + generic `Templates/BuildSetup.csproj.xml`), `.sln`, `Plugin.cs`, an example patch and `Templates/build-and-deploy.ps1`. The reference list has checkboxes. **My projects** (lower left) remembers generated projects and lists them newest change first: open folder/VS/VS Code, Build & deploy / Build only (runs the script in a visible PowerShell window), add existing, remove from list.
 - **Game Library** scans Steam, Epic, GOG and custom folders for Unity games. It shows the BepInEx status, offers batch updates, and can launch games.
 - **UnityExplorer installer** downloads the GitHub latest release, picks the asset automatically and uninstalls via a manifest.
 - **UniTweak installer** (crmbz0r/UniTweak, in-game value editor) works the same way, in its own Game Inspector section.
@@ -16,7 +16,7 @@ ModKit is a Windows WPF tool (.NET 8) for modding Unity games. It covers:
 - **Options window** (cogwheel in the tab row): RGB wave on/off, accent hue slider, update check (GitHub `/releases/latest`, opt-in on startup), data/settings folders.
 - **Custom dark title bar** with an animated RGB wave (`RgbWaveBar`) and the app icon.
 
-Current version is **0.7.0**. Keep the 0.x scheme: small changes bump only the patch number. The test suite has 367 xUnit tests.
+Current version is **0.7.1**. Keep the 0.x scheme: small changes bump only the patch number. The test suite has 386 xUnit tests.
 
 ## Solution layout
 | Project | Role |
@@ -32,7 +32,7 @@ Current version is **0.7.0**. Keep the 0.x scheme: small changes bump only the p
 | dump.cs browsing | `DumpParser`, `DumpModel` (`DumpIndex`/`DumpType`/`DumpMember`), `DumpSearch`, `CompilerGeneratedTypes` + `DumpViewFilter`, `SnippetGenerator`, `MonoSnippets` | `DumpBrowserViewModel` |
 | IL2CPP dump generator | `Dumper/`: `DumpGenerator`, `Il2CppPrecheck`, `MetadataHeader`, `DumperToolManager`, `DumperRuntime`, `DumperCommand`, `GitHubReleases`, `AssetMatcher`, `DumpPaths`, `ProcessRunner` | `DumpGeneratorViewModel`, `Views/DumpGeneratorWindow`, `Views/DumperSourceWindow` |
 | Mono dump generator | `MonoDump/`: `MonoPrecheck` (+ `DumpBackendDetector`, `MonoAssemblySelector`), `MonoDumpWriter`, `MonoDumpGenerator`, `DumpHeaderInfo`, `DecompilerLocator` (ILSpy/dnSpy) | `DumpGeneratorViewModel` |
-| Plugin Creator (class names still say Scaffolder) | `PluginScaffolder` (`ScaffoldOptions`, `ReferenceInfo`, `ReferenceCandidate`) | `ScaffolderViewModel` (+ `ReferenceItem`), `Services/EditorLocator` |
+| Plugin Creator (class names still say Scaffolder) | `PluginScaffolder` (`ScaffoldOptions`, `ReferenceInfo`, `ReferenceCandidate`), `Templates/` (embedded); `Projects/PluginProjects.cs`: `PluginProjectReader` (reads project.txt/csproj, build status, `FindProjects`), `PluginProjectInfo`, `PluginProjectStore` | `ScaffolderViewModel` (+ `ReferenceItem`), `ScaffolderViewModel.Projects.cs` (+ `PluginProjectRow`), `Services/EditorLocator` |
 | Game Library | `Library/`: `GameScanner`, `Locators` (Steam/Epic/GOG/custom), `Vdf`, `UnityGameDetector`, `BepInExStatus`, `GameEntry`, `GameLibraryStore`, `IRegistryReader` | `GameLibraryViewModel`, `GameRowViewModel`, `Views/GameLibraryView`, `Services/WindowsRegistryReader` |
 | UnityExplorer | `UnityExplorer/`: `UnityExplorerSource` (+ `UnityExplorerReleases`), `UnityExplorerAssets` (+ `LoaderProbe`), `UnityExplorerInstaller` (+ `UeManifest`), `UnityExplorerDetector`, `FileSystem` (`IFileSystem`); also `AssemblyVersionReader` | `UnityExplorerViewModel` (+ `UeAssetOption`) |
 | UniTweak | `UniTweak/`: `UniTweakSource` (defaults + `PluginPackage`), `UniTweakAssets` (asset mapping + `Recommend`), `UniTweakDetector`. Installs through `UnityExplorerInstaller` constructed with `UniTweakSource.Package`; releases via `UnityExplorerReleases` | `UniTweakViewModel` (+ `UniTweakAssetOption`) |
@@ -70,6 +70,7 @@ Wave tuning lives in the `public const` values at the top of `RgbWaveBar.cs` (`B
   - Backups: `<data>\Backups\<Game>\<yyyyMMdd-HHmmss>.zip`. Plugin profiles: `ModKit.profiles.json`, same location rule as the settings.
   - Settings: `ModKit.settings.json` next to the exe (includes `AccentHue`, `AnimatedTitleBar`, `CheckForUpdatesOnStartup`). Falls back to `%AppData%\BepInExUnityModKit` if the folder isn't writable.
   - Library cache: `ModKit.library.json`, same rule as the settings.
+  - Plugin Creator project list: `ModKit.projects.json`, same rule as the settings (only folder + added date; everything else is read from disk on refresh).
   - Data root (`ModKitPaths.DefaultDataRoot`): exe folder if writable, else `%AppData%\BepInExUnityModKit`.
   - Dumper tool: `<data>\Tools\Il2CppDumper`. The state file `modkit-dumper.json` marks the folder as ModKit-managed.
   - Dumps: `<data>\Dumps\<Game>_<Unity>_<yyyyMMdd-HHmm>` (`DumpPaths`).
@@ -87,7 +88,7 @@ Wave tuning lives in the `public const` values at the top of `RgbWaveBar.cs` (`B
 - Never hardcode release tags or download URLs for the dumper, UnityExplorer or UniTweak. Always query GitHub `/releases/latest`.
 - Don't rewrite unrelated code. Keep `x:Name`s, event handlers and bindings stable.
 - Help text: when you add or rename a tab, button or checkbox that `HelpContent` describes, update `ModKit.Core/HelpContent.cs`. `HelpContentTests` fails if a tab has no help page, a topic title differs from its tab header, or a button name used in the help is no longer in the XAML.
-- Releasing: bump `<Version>` in `src/ModKit.App/ModKit.App.csproj`, add the entry to `CHANGELOG.md`, update `README.md` / `docs/` if behavior changed, then tag `v<version>` (the release workflow checks that tag and version match). The long feature reference is `docs/REFERENCE.md`, the developer guide `docs/DEVELOPMENT.md`.
+- Releasing: bump `<Version>` in `src/ModKit.App/ModKit.App.csproj`, add the entry to `CHANGELOG.md`, update `README.md` / `docs/` if behavior changed, commit, then `.\publish.ps1 -Release` (pre-checks, asks, pushes `main` + tag `v<version>` to `origin` = GitHub; `.github/workflows/release.yml` checks that tag and version match, builds and creates the release). The repo lives on GitHub (`crmbz0r/BepInExUnityModKit`); the `gitlab` remote is an old mirror. The long feature reference is `docs/REFERENCE.md`, the developer guide `docs/DEVELOPMENT.md`.
 - No personal data in the repository: no real game names, user names, e-mail addresses or local paths (use invented names such as "Example Game" and neutral drive letters in tests, docs and screenshots).
 - New logic needs unit tests in `tests/ModKit.Tests`. Use temp directories and fakes, and no network.
 

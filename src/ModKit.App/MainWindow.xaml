@@ -369,7 +369,7 @@
     <!-- ======================= TAB 3: PLUGIN CREATOR ======================= -->
     <TabItem Header="Plugin Creator">
       <!-- Page scrolls vertically only when the window is shorter than ContentMinHeight -->
-      <controls:FitScrollViewer ContentMinHeight="560">
+      <controls:FitScrollViewer ContentMinHeight="720">
       <Grid DataContext="{Binding Scaffolder}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="3*"/>
@@ -426,11 +426,71 @@
             </GroupBox>
             <WrapPanel>
               <Button Content="Generate project" Command="{Binding GenerateCommand}" Style="{StaticResource Button.Accent}"/>
-              <Button Content="Open in Visual Studio" Command="{Binding OpenInVisualStudioCommand}"/>
-              <Button Content="Open in VS Code" Command="{Binding OpenInVsCodeCommand}"/>
-              <Button Content="Open project folder" Command="{Binding OpenProjectFolderCommand}"/>
             </WrapPanel>
-            <TextBox Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" Height="160" Margin="0,6,6,0"/>
+            <TextBox Style="{StaticResource LogBox}" Text="{Binding Log, Mode=OneWay}" Height="90" Margin="0,6,6,0"/>
+
+            <!-- Remembered plugin projects (ModKit.projects.json), newest change first -->
+            <GroupBox Header="My projects" Margin="0,8,6,0">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding ProjectsSummary}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Brush.TextSecondary}" Margin="0,0,0,4"/>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                  <Button Content="Open project folder" Command="{Binding OpenProjectFolderCommand}"/>
+                  <Button Content="Open in Visual Studio" Command="{Binding OpenInVisualStudioCommand}"/>
+                  <Button Content="Open in VS Code" Command="{Binding OpenInVsCodeCommand}"/>
+                  <Button Content="Build &amp; deploy" Command="{Binding BuildAndDeployCommand}"
+                          ToolTip="Runs the project's build-and-deploy.ps1 in a PowerShell window: build, copy the DLL into the game's BepInEx\plugins folder, verify the copy"/>
+                  <Button Content="Build only" Command="{Binding BuildOnlyCommand}" ToolTip="build-and-deploy.ps1 -NoDeploy: build without touching the game folder"/>
+                  <Button Content="Add existing..." Command="{Binding AddExistingProjectCommand}"
+                          ToolTip="Add a project folder (with project.txt), or every project inside a folder"/>
+                  <Button Content="Remove from list" Command="{Binding RemoveProjectCommand}" ToolTip="Forget the project; the folder on disk is not touched"/>
+                  <Button Content="Refresh" Command="{Binding RefreshProjectsCommand}" ToolTip="Read the project folders again (build state, changes)"/>
+                </WrapPanel>
+                <DataGrid ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" SelectionMode="Single" Height="190">
+                  <DataGrid.InputBindings>
+                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenProjectFolderCommand}"/>
+                  </DataGrid.InputBindings>
+                  <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                      <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                    </Style>
+                  </DataGrid.RowStyle>
+                  <DataGrid.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Open project folder" Command="{Binding OpenProjectFolderCommand}"/>
+                      <MenuItem Header="Open in Visual Studio" Command="{Binding OpenInVisualStudioCommand}"/>
+                      <MenuItem Header="Open in VS Code" Command="{Binding OpenInVsCodeCommand}"/>
+                      <MenuItem Header="Edit project.txt" Command="{Binding OpenProjectTxtCommand}"/>
+                      <Separator/>
+                      <MenuItem Header="Build &amp; deploy" Command="{Binding BuildAndDeployCommand}"/>
+                      <MenuItem Header="Build only" Command="{Binding BuildOnlyCommand}"/>
+                      <Separator/>
+                      <MenuItem Header="New project for this game" Command="{Binding UseProjectGameCommand}"/>
+                      <MenuItem Header="Remove from list" Command="{Binding RemoveProjectCommand}"/>
+                    </ContextMenu>
+                  </DataGrid.ContextMenu>
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.3*"/>
+                    <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="65"/>
+                    <DataGridTextColumn Header="Game" Binding="{Binding Game}" Width="1.2*"/>
+                    <DataGridTextColumn Header="Backend" Binding="{Binding Backend}" Width="65"/>
+                    <DataGridTextColumn Header="Changed" Binding="{Binding Modified}" Width="115" SortMemberPath="Info.LastModifiedUtc"/>
+                    <DataGridTemplateColumn Header="Status" Width="1.1*" SortMemberPath="Status">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                          <TextBlock x:Name="st" Text="{Binding Status}"/>
+                          <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                              <Setter TargetName="st" Property="Foreground" Value="{DynamicResource Brush.Warning}"/>
+                            </DataTrigger>
+                          </DataTemplate.Triggers>
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+              </DockPanel>
+            </GroupBox>
           </StackPanel>
         </ScrollViewer>
 

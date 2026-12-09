@@ -72,7 +72,7 @@ The RGB wave in the title bar is `Controls/RgbWaveBar.cs`; its tuning constants 
 ## Releasing
 1. Update the version in `src/ModKit.App/ModKit.App.csproj` (`<Version>`), add the entry to `CHANGELOG.md` and update the docs.
 2. Run `.\publish.ps1` and try the exe.
-3. Commit, then push a tag that matches the version, for example `git tag v0.7.0` and `git push origin v0.7.0`.
+3. Commit everything, then run `.\publish.ps1 -Release`. It checks that the tree is clean, you are on `main`, `CHANGELOG.md` has a `## <version>` heading and the tag does not exist yet; it runs the tests and the local publish, asks, then pushes `main` and the tag `v<version>` to `origin` (GitHub). By hand, the same is `git push origin main`, `git tag -a v0.7.1 -m "Release v0.7.1"`, `git push origin v0.7.1`.
 4. The release workflow checks that the tag equals the project version, runs the tests, publishes the single-file exe and creates the GitHub release with a zip (exe, `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`), the bare exe and `SHA256SUMS.txt`. ModKit's own update check (Options) compares the running version with the latest release tag, so the tag and the `<Version>` must always agree.
 
 ## Known limitations

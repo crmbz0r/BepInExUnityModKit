@@ -1,0 +1,68 @@
+name: Release
+
+# Publishes a GitHub release when a version tag such as v0.7.0 is pushed:
+#   - a zip with the single-file exe, the license and the third-party notices (recommended download)
+#   - the bare exe
+#   - SHA256SUMS.txt for both
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check that the tag matches the project version
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content src/ModKit.App/ModKit.App.csproj)
+          $version = ($xml.Project.PropertyGroup.Version | Where-Object { $_ }) | Select-Object -First 1
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} does not match <Version>$version</Version> in ModKit.App.csproj. Fix one of them and tag again."
+          }
+
+      - name: Test
+        run: dotnet test ModKit.sln -c Release
+
+      - name: Publish
+        run: >
+          dotnet publish src/ModKit.App/ModKit.App.csproj
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true
+          -o publish
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item publish/BepInExUnityModKit.exe, LICENSE, THIRD_PARTY_NOTICES.md, README.md package/
+          $zip = "BepInExUnityModKit-$tag-win-x64.zip"
+          Compress-Archive -Path package/* -DestinationPath $zip
+          Copy-Item publish/BepInExUnityModKit.exe BepInExUnityModKit.exe
+          $lines = foreach ($f in @($zip, "BepInExUnityModKit.exe")) {
+            "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $f"
+          }
+          $lines | Set-Content SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          "BepInExUnityModKit-${{ github.ref_name }}-win-x64.zip"
+          BepInExUnityModKit.exe
+          SHA256SUMS.txt
+          --title "${{ github.ref_name }}"
+          --generate-notes
